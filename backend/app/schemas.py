@@ -11,7 +11,7 @@ class ComplaintAnalysisResponse(BaseModel):
     description: str = Field(..., description="Full complaint text")
     location: Optional[str] = Field(None, description="Extracted location/landmark or None")
     suggested_department: str = Field(..., description="Responsible civic department")
-    urgency: str = Field("Normal", description="'Low', 'Normal', or 'High'")
+    urgency: str = Field("Normal", description="'Normal' or 'High' only")
     urgency_reason: Optional[str] = Field(None, description="Explicit factual reason for High urgency")
     confidence: float = Field(..., ge=0.0, le=1.0, description="Classification confidence")
     days_unresolved: Optional[int] = Field(None, description="Extracted days since issue began")

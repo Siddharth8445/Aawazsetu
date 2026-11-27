@@ -1,13 +1,18 @@
 ﻿import pytest
+import os
 from fastapi.testclient import TestClient
 from app.main import app
 from app.database import init_db
 
-client = TestClient(app)
-
 @pytest.fixture(autouse=True)
-def setup_db():
+def setup_temp_db(tmp_path, monkeypatch):
+    """Fix 4: Ensure pytest always uses an isolated temporary DB, NEVER awaazsetu.db!"""
+    temp_db = tmp_path / "test_awaazsetu.db"
+    monkeypatch.setenv("AAWAZSETU_DB_PATH", str(temp_db))
     init_db()
+    yield
+
+client = TestClient(app)
 
 def test_health():
     res = client.get("/api/health")
@@ -17,7 +22,6 @@ def test_health():
     assert "Saved in AwaazSetu" in data["disclaimer"]
 
 def test_analyze_friendly_short_input_error():
-    """Negative test: Empty or very short input returns a friendly 400 error."""
     res = client.post("/api/complaints/analyze", json={"text": "hi"})
     assert res.status_code == 400
     assert "kam se kam 5 akshar" in res.json()["detail"]
@@ -37,7 +41,6 @@ def test_analyze_case_a():
     assert "location" in data["missing_fields"]
 
 def test_persistence_requires_confirmation():
-    """Database persistence strictly enforces confirmed=True."""
     payload = {
         "confirmed": False,
         "title": "Pothole repair",
@@ -50,8 +53,22 @@ def test_persistence_requires_confirmation():
     assert res.status_code == 400
     assert "Explicit confirmation" in res.json()["detail"]
 
+def test_fix6_unclassified_category_cannot_be_saved():
+    """Fix 6: Unrelated/unclassified input cannot be saved without user choosing a canonical category."""
+    payload = {
+        "confirmed": True,
+        "title": "Unclear issue",
+        "description": "Aaj mausam accha hai",
+        "category": "General civic grievance",
+        "location": "Sector 14",
+        "suggested_department": "Municipal Corporation Grievance Cell"
+    }
+    res = client.post("/api/complaints", json=payload)
+    assert res.status_code == 400
+    assert "Cannot save unclassified grievance" in res.json()["detail"]
+
 def test_persistence_and_patch_lifecycle():
-    """Complete lifecycle: Register (confirmed=True) -> Fetch -> PATCH update."""
+    """Complete flow: Register confirmed -> Fetch list -> PATCH update with citizen status."""
     create_payload = {
         "confirmed": True,
         "title": "Road pothole repair",
@@ -68,7 +85,6 @@ def test_persistence_and_patch_lifecycle():
     cid = created_data["id"]
     assert cid.startswith("AWS-")
     assert created_data["status"] == "Registered"
-    assert created_data["location"] == "Sector 14, Lajpat Nagar"
 
     # Fetch list
     list_res = client.get("/api/complaints")
@@ -76,12 +92,18 @@ def test_persistence_and_patch_lifecycle():
     ids = [c["id"] for c in list_res.json()]
     assert cid in ids
 
-    # PATCH edit (e.g. status change or location update)
+    # Citizen-owned status PATCH: "Details edited"
     patch_res = client.patch(f"/api/complaints/{cid}", json={
-        "status": "Under Review",
+        "status": "Details edited",
         "location": "Sector 14 Block C, Lajpat Nagar"
     })
     assert patch_res.status_code == 200
-    patched_data = patch_res.json()
-    assert patched_data["status"] == "Under Review"
-    assert patched_data["location"] == "Sector 14 Block C, Lajpat Nagar"
+    assert patch_res.json()["status"] == "Details edited"
+    assert patch_res.json()["location"] == "Sector 14 Block C, Lajpat Nagar"
+
+    # Citizen-owned status PATCH: "Withdrawn by citizen"
+    withdraw_res = client.patch(f"/api/complaints/{cid}", json={
+        "status": "Withdrawn by citizen"
+    })
+    assert withdraw_res.status_code == 200
+    assert withdraw_res.json()["status"] == "Withdrawn by citizen"

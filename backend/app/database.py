@@ -1,13 +1,20 @@
 ﻿import sqlite3
 import random
+import os
 from datetime import datetime
 from typing import Optional, List, Dict, Any
 from pathlib import Path
 
-DB_PATH = Path(__file__).resolve().parent.parent / "awaazsetu.db"
+DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "awaazsetu.db"
+
+def get_db_path() -> Path:
+    custom_path = os.getenv("AAWAZSETU_DB_PATH")
+    if custom_path:
+        return Path(custom_path)
+    return DEFAULT_DB_PATH
 
 def get_connection():
-    conn = sqlite3.connect(str(DB_PATH))
+    conn = sqlite3.connect(str(get_db_path()))
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -33,21 +40,32 @@ def init_db():
     conn.commit()
     conn.close()
 
-def generate_reference_id() -> str:
+def generate_reference_id(conn: sqlite3.Connection) -> str:
+    """Generates unique AWS-YYYYMMDD-XXXX reference ID with collision retry."""
     today_str = datetime.now().strftime("%Y%m%d")
-    random_code = random.randint(1000, 9999)
-    return f"AWS-{today_str}-{random_code}"
+    cursor = conn.cursor()
+    
+    for _ in range(10):
+        random_code = random.randint(1000, 9999)
+        candidate_id = f"AWS-{today_str}-{random_code}"
+        cursor.execute("SELECT 1 FROM complaints WHERE id = ?", (candidate_id,))
+        if not cursor.fetchone():
+            return candidate_id
+            
+    # Fallback with timestamp microsecond to guarantee uniqueness
+    micro = datetime.now().strftime("%f")[:4]
+    return f"AWS-{today_str}-{micro}"
 
 def create_complaint(data: dict) -> dict:
     if not data.get("confirmed"):
         raise ValueError("Cannot persist complaint: Explicit confirmation is required (confirmed=True).")
 
-    cid = generate_reference_id()
+    conn = get_connection()
+    cid = generate_reference_id(conn)
     now_iso = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     notice = "Saved in AwaazSetu. Not yet submitted to any government department."
-    status = "Registered"
+    status = data.get("status", "Registered")
 
-    conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("""
         INSERT INTO complaints (id, title, description, category, location, department, urgency, days_unresolved, status, created_at, confirmed, notice)
@@ -92,7 +110,6 @@ def update_complaint_by_id(cid: str, updates: dict) -> Optional[dict]:
     conn = get_connection()
     cursor = conn.cursor()
     
-    # Filter only provided non-null fields
     valid_fields = ["title", "description", "category", "location", "department", "urgency", "status"]
     fields_to_update = {k: v for k, v in updates.items() if k in valid_fields and v is not None}
     

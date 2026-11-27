@@ -9,7 +9,8 @@ import {
   CheckCircle2, 
   Edit2, 
   RefreshCw,
-  Filter
+  Filter,
+  UserCheck
 } from 'lucide-react';
 
 export function Dashboard({ onNewComplaintClick }) {
@@ -67,14 +68,15 @@ export function Dashboard({ onNewComplaintClick }) {
 
   const getStatusBadge = (status) => {
     switch (status) {
-      case 'Resolved':
-        return 'bg-emerald-100 text-emerald-800 border-emerald-200';
-      case 'Under Review':
+      case 'Withdrawn by citizen':
+        return 'bg-slate-100 text-slate-700 border-slate-300';
+      case 'Details edited':
         return 'bg-amber-100 text-amber-800 border-amber-200';
-      case 'Action In Progress':
-        return 'bg-indigo-100 text-indigo-800 border-indigo-200';
-      default:
+      case 'Registered':
         return 'bg-sky-100 text-sky-800 border-sky-200';
+      default:
+        // Simulated statuses
+        return 'bg-indigo-50 text-indigo-700 border-indigo-200 italic';
     }
   };
 
@@ -183,25 +185,34 @@ export function Dashboard({ onNewComplaintClick }) {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between mt-3 pt-2 border-t border-slate-100 text-[11px] text-slate-400">
+              <div className="flex flex-wrap items-center justify-between gap-2 mt-3 pt-2 border-t border-slate-100 text-[11px] text-slate-400">
                 <span>Filed on: {item.created_at}</span>
+                
                 {editingId === item.id ? (
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     <select
                       value={newStatus}
                       onChange={(e) => setNewStatus(e.target.value)}
                       className="text-xs px-2 py-1 rounded border border-slate-300 bg-white"
                     >
-                      <option value="">Select status</option>
-                      <option value="Registered">Registered</option>
-                      <option value="Under Review">Under Review</option>
-                      <option value="Action In Progress">Action In Progress</option>
-                      <option value="Resolved">Resolved</option>
+                      <optgroup label="Citizen-Owned Statuses">
+                        <option value="Registered">Registered</option>
+                        <option value="Details edited">Details edited</option>
+                        <option value="Withdrawn by citizen">Withdrawn by citizen</option>
+                      </optgroup>
+                      <optgroup label="Simulated Demo Statuses">
+                        <option value="In Progress (Demo only: simulated, not from any department)">
+                          In Progress (Demo only: simulated, not from any department)
+                        </option>
+                        <option value="Resolved (Demo only: simulated, not from any department)">
+                          Resolved (Demo only: simulated, not from any department)
+                        </option>
+                      </optgroup>
                     </select>
                     <button
                       type="button"
                       onClick={() => handlePatchStatus(item.id)}
-                      className="px-2 py-1 bg-sky-600 text-white rounded text-xs font-semibold"
+                      className="px-2.5 py-1 bg-sky-600 text-white rounded text-xs font-semibold"
                     >
                       Save
                     </button>

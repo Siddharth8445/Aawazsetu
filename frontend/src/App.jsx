@@ -10,7 +10,8 @@ import {
   Layers,
   Info,
   ListFilter,
-  CheckCircle
+  CheckCircle,
+  RefreshCw
 } from 'lucide-react';
 import { useSpeechRecognition } from './hooks/useSpeechRecognition';
 import { useSpeechSynthesis } from './hooks/useSpeechSynthesis';
@@ -33,7 +34,6 @@ export default function App() {
   const [apiError, setApiError] = useState(null);
   const [savedComplaint, setSavedComplaint] = useState(null);
 
-  // Map speech recognition language code based on user toggle
   const recognitionLang = language === 'hi-IN' ? 'hi-IN' : 'en-IN';
 
   const {
@@ -51,6 +51,7 @@ export default function App() {
 
   const {
     isSpeaking,
+    hindiVoiceAvailable,
     speak,
     stop: stopSpeaking
   } = useSpeechSynthesis();
@@ -90,19 +91,18 @@ export default function App() {
       setAnalysis(data);
       setStep('analyzed');
 
-      // If follow-up prompt exists, speak it aloud in user's language
+      // Voice prompt if follow-up required
       if (data.requires_followup && data.follow_up_prompt) {
         speak(data.follow_up_prompt, data.detected_script === 'devanagari' ? 'hi-IN' : 'en-IN');
       }
     } catch (err) {
       console.error('API Error:', err);
-      setApiError(err.message || 'Could not connect to AwaazSetu API.');
+      setApiError(err.message || 'Could not connect to AwaazSetu API. Please make sure the backend server is running on http://127.0.0.1:8000.');
     } finally {
       setIsAnalyzing(false);
     }
   };
 
-  // Follow-up: User provides missing location
   const handleProvideLocation = (locationText) => {
     if (!analysis) return;
     const updatedLocation = locationText.trim();
@@ -115,7 +115,6 @@ export default function App() {
     }));
   };
 
-  // Follow-up: User chooses category in ambiguous/unrelated cases
   const handleSelectCategory = (cat) => {
     if (!analysis) return;
     setAnalysis(prev => ({
@@ -127,12 +126,10 @@ export default function App() {
     }));
   };
 
-  // Proceed to Review
   const handleProceedToReview = () => {
     setStep('review');
   };
 
-  // Explicit Confirmation: commit to SQLite via POST /api/complaints
   const handleConfirmRegistration = async (confirmedData) => {
     setIsSubmitting(true);
     setApiError(null);
@@ -252,20 +249,29 @@ export default function App() {
             {speechError && (
               <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 flex items-start gap-2.5 text-xs text-rose-800">
                 <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                <div>
+                <div className="flex-1">
                   <p className="font-semibold">{speechError.type.toUpperCase()}</p>
-                  <p>{speechError.message}</p>
+                  <p className="mt-0.5 leading-relaxed">{speechError.message}</p>
                 </div>
               </div>
             )}
 
             {apiError && (
-              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-800">
-                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-semibold">Notice</p>
-                  <p>{apiError}</p>
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-start justify-between gap-2.5 text-xs text-amber-800">
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-semibold">Backend Connection Issue</p>
+                    <p className="mt-0.5">{apiError}</p>
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => handleAnalyzeText()}
+                  className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded text-[11px] font-semibold shrink-0"
+                >
+                  Retry
+                </button>
               </div>
             )}
 
@@ -305,6 +311,7 @@ export default function App() {
                 analysis={analysis}
                 onSpeak={(text, lang) => speak(text, lang)}
                 isSpeaking={isSpeaking}
+                hindiVoiceAvailable={hindiVoiceAvailable}
                 onProvideLocation={handleProvideLocation}
                 onSelectCategory={handleSelectCategory}
                 onProceedToReview={handleProceedToReview}
@@ -344,6 +351,7 @@ export default function App() {
                   <p><strong>Category:</strong> {savedComplaint.category}</p>
                   <p><strong>Location:</strong> {savedComplaint.location}</p>
                   <p><strong>Department:</strong> {savedComplaint.department}</p>
+                  <p><strong>Urgency:</strong> {savedComplaint.urgency}</p>
                   <p><strong>Status:</strong> <span className="text-emerald-700 font-semibold">{savedComplaint.status}</span></p>
                 </div>
 

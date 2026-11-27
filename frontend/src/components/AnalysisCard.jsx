@@ -9,13 +9,16 @@ import {
   ShieldAlert, 
   ArrowRight,
   Layers,
-  HelpCircle
+  HelpCircle,
+  VolumeX,
+  Info
 } from 'lucide-react';
 
 export function AnalysisCard({
   analysis,
   onSpeak,
   isSpeaking,
+  hindiVoiceAvailable,
   onProvideLocation,
   onSelectCategory,
   onProceedToReview
@@ -38,6 +41,8 @@ export function AnalysisCard({
     "Water leakage",
     "Drainage/sanitation"
   ];
+
+  const isDevanagari = analysis.detected_script === 'devanagari';
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden my-4">
@@ -178,18 +183,27 @@ export function AnalysisCard({
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => onSpeak(analysis.follow_up_prompt, analysis.detected_script === 'devanagari' ? 'hi-IN' : 'en-IN')}
-                className={`px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1 border transition-all ${
-                  isSpeaking
-                    ? 'bg-sky-600 text-white border-sky-600 animate-pulse'
-                    : 'bg-white text-sky-700 border-sky-200 hover:bg-sky-100'
-                }`}
-              >
-                <Volume2 className="w-3 h-3" />
-                <span>{isSpeaking ? 'Speaking...' : 'Listen'}</span>
-              </button>
+
+              {/* Speech synthesis button or voice unavailable badge */}
+              {isDevanagari && !hindiVoiceAvailable ? (
+                <span className="text-[10px] text-slate-500 bg-slate-100 border border-slate-200 px-2 py-1 rounded flex items-center gap-1 shrink-0">
+                  <VolumeX className="w-3 h-3 text-slate-400" />
+                  <span>Hindi voice not on OS; shown as text</span>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onSpeak(analysis.follow_up_prompt, isDevanagari ? 'hi-IN' : 'en-IN')}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1 border transition-all ${
+                    isSpeaking
+                      ? 'bg-sky-600 text-white border-sky-600 animate-pulse'
+                      : 'bg-white text-sky-700 border-sky-200 hover:bg-sky-100'
+                  }`}
+                >
+                  <Volume2 className="w-3 h-3" />
+                  <span>{isSpeaking ? 'Speaking...' : 'Listen'}</span>
+                </button>
+              )}
             </div>
 
             <form onSubmit={handleFollowUpSubmit} className="flex gap-2 pt-1">
@@ -197,7 +211,7 @@ export function AnalysisCard({
                 type="text"
                 value={followUpAnswer}
                 onChange={(e) => setFollowUpAnswer(e.target.value)}
-                placeholder="E.g. Sector 14 near Metro Station / लाजपत नगर मार्केट"
+                placeholder="E.g. Sector 62, Noida, market ke paas / लाजपत नगर मार्केट"
                 className="flex-1 text-xs px-3 py-2 rounded-lg border border-sky-200 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20"
               />
               <button
@@ -205,7 +219,7 @@ export function AnalysisCard({
                 disabled={!followUpAnswer.trim()}
                 className="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold disabled:opacity-40"
               >
-                Set Named Location
+                Set Location
               </button>
             </form>
           </div>

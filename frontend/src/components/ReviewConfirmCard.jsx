@@ -20,17 +20,16 @@ export function ReviewConfirmCard({
   const [isEditing, setIsEditing] = useState(false);
   const [editedTitle, setEditedTitle] = useState(draft.title || '');
   const [editedDescription, setEditedDescription] = useState(draft.description || '');
-  const [editedCategory, setEditedCategory] = useState(draft.category || '');
+  const [editedCategory, setEditedCategory] = useState(draft.category || 'Garbage collection');
   const [editedLocation, setEditedLocation] = useState(draft.location || '');
-  const [editedUrgency, setEditedUrgency] = useState(draft.urgency || 'Normal');
+  const [editedUrgency, setEditedUrgency] = useState(draft.urgency === 'High' ? 'High' : 'Normal');
 
   const categories = [
     "Garbage collection",
     "Potholes/roads",
     "Streetlight",
     "Water leakage",
-    "Drainage/sanitation",
-    "General civic grievance"
+    "Drainage/sanitation"
   ];
 
   const handleConfirmClick = () => {
@@ -114,7 +113,7 @@ export function ReviewConfirmCard({
 
           <div>
             <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
-              Urgency Level
+              Urgency Level (Normal / High only)
             </label>
             {isEditing ? (
               <select
@@ -122,9 +121,8 @@ export function ReviewConfirmCard({
                 onChange={(e) => setEditedUrgency(e.target.value)}
                 className="w-full mt-1 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-300 bg-white"
               >
-                <option value="Normal">Normal (Standard)</option>
-                <option value="High">High (Safety Hazard)</option>
-                <option value="Low">Low (Minor)</option>
+                <option value="Normal">Normal (Standard civic issue)</option>
+                <option value="High">High (Public Safety / Acute Hazard)</option>
               </select>
             ) : (
               <div className="mt-1 flex items-center gap-2">
@@ -195,7 +193,7 @@ export function ReviewConfirmCard({
           )}
         </div>
 
-        {/* Visible Notice Mandate */}
+        {/* Persistent Notice */}
         <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
           <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
           <p className="font-medium">
