@@ -8,7 +8,9 @@ import {
   FileText,
   Activity,
   Layers,
-  Info
+  Info,
+  ListFilter,
+  CheckCircle
 } from 'lucide-react';
 import { useSpeechRecognition } from './hooks/useSpeechRecognition';
 import { useSpeechSynthesis } from './hooks/useSpeechSynthesis';
@@ -17,13 +19,22 @@ import { EditableTranscript } from './components/EditableTranscript';
 import { LanguageToggle } from './components/LanguageToggle';
 import { TextInputFallback } from './components/TextInputFallback';
 import { AnalysisCard } from './components/AnalysisCard';
+import { ReviewConfirmCard } from './components/ReviewConfirmCard';
+import { Dashboard } from './components/Dashboard';
 
 export default function App() {
-  const [language, setLanguage] = useState('en-IN'); // en-IN (Romanized/Hinglish) or hi-IN (Hindi Devanagari)
+  const [activeTab, setActiveTab] = useState('register'); // 'register' or 'dashboard'
+  const [language, setLanguage] = useState('hinglish'); // 'hi-IN', 'hinglish', or 'en-IN'
+  const [step, setStep] = useState('input'); // 'input', 'analyzed', 'review', 'success'
+  
   const [analysis, setAnalysis] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [apiError, setApiError] = useState(null);
-  const [confirmedComplaint, setConfirmedComplaint] = useState(null);
+  const [savedComplaint, setSavedComplaint] = useState(null);
+
+  // Map speech recognition language code based on user toggle
+  const recognitionLang = language === 'hi-IN' ? 'hi-IN' : 'en-IN';
 
   const {
     isSupported,
@@ -36,7 +47,7 @@ export default function App() {
     startListening,
     stopListening,
     resetTranscript,
-  } = useSpeechRecognition({ language });
+  } = useSpeechRecognition({ language: recognitionLang });
 
   const {
     isSpeaking,
@@ -44,7 +55,6 @@ export default function App() {
     stop: stopSpeaking
   } = useSpeechSynthesis();
 
-  // Handle Speech Toggle
   const handleMicClick = () => {
     if (isListening) {
       stopListening();
@@ -54,7 +64,6 @@ export default function App() {
     }
   };
 
-  // Analyze text via backend API
   const handleAnalyzeText = async (textToAnalyze) => {
     const queryText = (textToAnalyze || transcript).trim();
     if (!queryText) return;
@@ -68,31 +77,32 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           text: queryText,
-          language: language === 'hi-IN' ? 'hindi' : 'hinglish'
+          language: language === 'hi-IN' ? 'hindi' : (language === 'en-IN' ? 'english' : 'hinglish')
         })
       });
 
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.detail || 'Analysis failed');
+        const errData = await response.json();
+        throw new Error(errData.detail || 'Analysis request failed');
       }
 
       const data = await response.json();
       setAnalysis(data);
+      setStep('analyzed');
 
-      // If location is missing and assistant provided a follow-up prompt, optionally voice it
+      // If follow-up prompt exists, speak it aloud in user's language
       if (data.requires_followup && data.follow_up_prompt) {
         speak(data.follow_up_prompt, data.detected_script === 'devanagari' ? 'hi-IN' : 'en-IN');
       }
     } catch (err) {
       console.error('API Error:', err);
-      setApiError(err.message || 'Could not connect to AwaazSetu API. Please make sure backend is running.');
+      setApiError(err.message || 'Could not connect to AwaazSetu API.');
     } finally {
       setIsAnalyzing(false);
     }
   };
 
-  // User provides missing location in follow-up
+  // Follow-up: User provides missing location
   const handleProvideLocation = (locationText) => {
     if (!analysis) return;
     const updatedLocation = locationText.trim();
@@ -105,23 +115,69 @@ export default function App() {
     }));
   };
 
-  // Temporary stub for Phase 5 review step
+  // Follow-up: User chooses category in ambiguous/unrelated cases
+  const handleSelectCategory = (cat) => {
+    if (!analysis) return;
+    setAnalysis(prev => ({
+      ...prev,
+      category: cat,
+      is_ambiguous: false,
+      requires_category_selection: false,
+      requires_followup: Boolean(!prev.location)
+    }));
+  };
+
+  // Proceed to Review
   const handleProceedToReview = () => {
-    alert(`Complaint ready for confirmation in Phase 5: \nCategory: ${analysis.category}\nLocation: ${analysis.location || 'Pending'}\nUrgency: ${analysis.urgency}`);
+    setStep('review');
+  };
+
+  // Explicit Confirmation: commit to SQLite via POST /api/complaints
+  const handleConfirmRegistration = async (confirmedData) => {
+    setIsSubmitting(true);
+    setApiError(null);
+
+    try {
+      const res = await fetch('/api/complaints', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(confirmedData)
+      });
+
+      if (!res.ok) {
+        const errData = await res.json();
+        throw new Error(errData.detail || 'Failed to save complaint');
+      }
+
+      const saved = await res.json();
+      setSavedComplaint(saved);
+      setStep('success');
+    } catch (err) {
+      setApiError(err.message || 'Could not persist complaint.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleReset = () => {
+    resetTranscript();
+    setAnalysis(null);
+    setSavedComplaint(null);
+    setStep('input');
+    setApiError(null);
   };
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col items-center">
-      {/* Top Banner / Disclaimer */}
+      {/* Disclaimer Bar */}
       <div className="w-full bg-slate-900 text-slate-300 text-[11px] py-1.5 px-4 text-center border-b border-slate-800 flex items-center justify-center gap-1.5">
-        <Info className="w-3 h-3 text-sky-400" />
+        <Info className="w-3.5 h-3.5 text-sky-400" />
         <span>Saved in AwaazSetu. Not yet submitted to any government department.</span>
       </div>
 
-      {/* Main Container */}
       <main className="w-full max-w-2xl px-4 py-6 flex-1 flex flex-col">
-        {/* App Header */}
-        <header className="text-center mb-6">
+        {/* Header */}
+        <header className="text-center mb-5">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-100 text-sky-800 text-xs font-semibold mb-2">
             <Activity className="w-3.5 h-3.5" />
             <span>Build for Bharat - Scaler x Wispr Flow</span>
@@ -134,89 +190,196 @@ export default function App() {
           </p>
         </header>
 
-        {/* Welcome Greeting Card */}
-        <section className="bg-gradient-to-r from-sky-600 to-teal-600 text-white p-4 sm:p-5 rounded-2xl shadow-sm mb-5">
-          <div className="flex items-start gap-3">
-            <Volume2 className="w-6 h-6 shrink-0 mt-0.5 text-sky-200" />
-            <div>
-              <h2 className="text-base sm:text-lg font-bold">
-                Namaste! Aap apni civic problem bolkar complaint register kar sakte hain.
-              </h2>
-              <p className="text-xs sm:text-sm text-sky-100 mt-1">
-                Speak naturally in Hindi, Hinglish, or English. You can review and edit every word before finalizing.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* Language Switcher */}
-        <div className="mb-4">
-          <LanguageToggle
-            currentLang={language}
-            onLanguageChange={(newLang) => {
-              setLanguage(newLang);
-              if (isListening) stopListening();
-            }}
-          />
+        {/* Navigation Tabs */}
+        <div className="flex border-b border-slate-200 mb-5">
+          <button
+            type="button"
+            onClick={() => setActiveTab('register')}
+            className={`flex-1 py-2.5 text-xs sm:text-sm font-semibold border-b-2 text-center transition-all ${
+              activeTab === 'register'
+                ? 'border-sky-600 text-sky-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            Register Complaint (Voice/Text)
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('dashboard')}
+            className={`flex-1 py-2.5 text-xs sm:text-sm font-semibold border-b-2 text-center transition-all flex items-center justify-center gap-1.5 ${
+              activeTab === 'dashboard'
+                ? 'border-sky-600 text-sky-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <ListFilter className="w-4 h-4" />
+            <span>Complaint History & Tracking</span>
+          </button>
         </div>
 
-        {/* Error Messages */}
-        {speechError && (
-          <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 mb-4 flex items-start gap-2.5 text-xs text-rose-800">
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-            <div>
-              <p className="font-semibold">{speechError.type.toUpperCase()}</p>
-              <p>{speechError.message}</p>
-            </div>
+        {/* Tab 1: Register Complaint */}
+        {activeTab === 'register' && (
+          <div className="space-y-4">
+            {/* Welcome Greeting Card */}
+            {step === 'input' && (
+              <section className="bg-gradient-to-r from-sky-600 to-teal-600 text-white p-4 sm:p-5 rounded-2xl shadow-sm">
+                <div className="flex items-start gap-3">
+                  <Volume2 className="w-6 h-6 shrink-0 mt-0.5 text-sky-200" />
+                  <div>
+                    <h2 className="text-base sm:text-lg font-bold">
+                      Namaste! Aap apni civic problem bolkar complaint register kar sakte hain.
+                    </h2>
+                    <p className="text-xs sm:text-sm text-sky-100 mt-1">
+                      Speak naturally in Hindi, Hinglish, or English. You can review and edit every word before finalizing.
+                    </p>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* Language Switcher */}
+            {step === 'input' && (
+              <LanguageToggle
+                currentLang={language}
+                onLanguageChange={(newLang) => {
+                  setLanguage(newLang);
+                  if (isListening) stopListening();
+                }}
+              />
+            )}
+
+            {/* Error Alerts */}
+            {speechError && (
+              <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 flex items-start gap-2.5 text-xs text-rose-800">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold">{speechError.type.toUpperCase()}</p>
+                  <p>{speechError.message}</p>
+                </div>
+              </div>
+            )}
+
+            {apiError && (
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-800">
+                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold">Notice</p>
+                  <p>{apiError}</p>
+                </div>
+              </div>
+            )}
+
+            {/* Step 1: Voice Input & Editable Transcript */}
+            {step === 'input' && (
+              <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+                <MicButton
+                  isListening={isListening}
+                  onClick={handleMicClick}
+                  disabled={!isSupported || permissionDenied}
+                  isProcessing={isAnalyzing}
+                />
+
+                <EditableTranscript
+                  transcript={transcript}
+                  interimTranscript={interimTranscript}
+                  onChange={(val) => setTranscript(val)}
+                  onReset={resetTranscript}
+                  onAnalyze={() => handleAnalyzeText(transcript)}
+                  isAnalyzing={isAnalyzing}
+                  isListening={isListening}
+                />
+
+                <TextInputFallback
+                  onSubmit={(typed) => {
+                    setTranscript(typed);
+                    handleAnalyzeText(typed);
+                  }}
+                  isAnalyzing={isAnalyzing}
+                />
+              </section>
+            )}
+
+            {/* Step 2: Analyzed & Follow-up State */}
+            {step === 'analyzed' && analysis && (
+              <AnalysisCard
+                analysis={analysis}
+                onSpeak={(text, lang) => speak(text, lang)}
+                isSpeaking={isSpeaking}
+                onProvideLocation={handleProvideLocation}
+                onSelectCategory={handleSelectCategory}
+                onProceedToReview={handleProceedToReview}
+              />
+            )}
+
+            {/* Step 3: Review & Explicit Confirmation */}
+            {step === 'review' && analysis && (
+              <ReviewConfirmCard
+                draft={analysis}
+                onConfirm={handleConfirmRegistration}
+                onCancel={handleReset}
+                isSubmitting={isSubmitting}
+              />
+            )}
+
+            {/* Step 4: Success State */}
+            {step === 'success' && savedComplaint && (
+              <div className="bg-white rounded-2xl border border-emerald-200 p-6 text-center shadow-md space-y-4">
+                <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto">
+                  <CheckCircle className="w-8 h-8" />
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold text-slate-900">
+                    Complaint Registered Successfully!
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Your complaint has been saved in AwaazSetu with reference code:
+                  </p>
+                  <div className="mt-3 inline-block px-4 py-2 bg-sky-50 border border-sky-200 rounded-xl font-mono text-lg font-extrabold text-sky-800">
+                    {savedComplaint.id}
+                  </div>
+                </div>
+
+                <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 text-left text-xs space-y-1.5">
+                  <p><strong>Title:</strong> {savedComplaint.title}</p>
+                  <p><strong>Category:</strong> {savedComplaint.category}</p>
+                  <p><strong>Location:</strong> {savedComplaint.location}</p>
+                  <p><strong>Department:</strong> {savedComplaint.department}</p>
+                  <p><strong>Status:</strong> <span className="text-emerald-700 font-semibold">{savedComplaint.status}</span></p>
+                </div>
+
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium text-left flex items-start gap-2">
+                  <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  <span>Saved in AwaazSetu. Not yet submitted to any government department.</span>
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('dashboard')}
+                    className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold shadow-xs"
+                  >
+                    View in History Dashboard
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shadow-xs"
+                  >
+                    + Register Another Complaint
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
-        {apiError && (
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4 flex items-start gap-2.5 text-xs text-amber-800">
-            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-            <div>
-              <p className="font-semibold">Backend Connection Issue</p>
-              <p>{apiError}</p>
-            </div>
-          </div>
-        )}
-
-        {/* Voice Input Section */}
-        <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs mb-4">
-          <MicButton
-            isListening={isListening}
-            onClick={handleMicClick}
-            disabled={!isSupported || permissionDenied}
-            isProcessing={isAnalyzing}
-          />
-
-          <EditableTranscript
-            transcript={transcript}
-            interimTranscript={interimTranscript}
-            onChange={(val) => setTranscript(val)}
-            onReset={resetTranscript}
-            onAnalyze={() => handleAnalyzeText(transcript)}
-            isAnalyzing={isAnalyzing}
-            isListening={isListening}
-          />
-
-          <TextInputFallback
-            onSubmit={(typed) => {
-              setTranscript(typed);
-              handleAnalyzeText(typed);
+        {/* Tab 2: History Dashboard */}
+        {activeTab === 'dashboard' && (
+          <Dashboard
+            onNewComplaintClick={() => {
+              handleReset();
+              setActiveTab('register');
             }}
-            isAnalyzing={isAnalyzing}
-          />
-        </section>
-
-        {/* Analysis Output Section */}
-        {analysis && (
-          <AnalysisCard
-            analysis={analysis}
-            onSpeak={(text, lang) => speak(text, lang)}
-            isSpeaking={isSpeaking}
-            onProvideLocation={handleProvideLocation}
-            onProceedToReview={handleProceedToReview}
           />
         )}
       </main>

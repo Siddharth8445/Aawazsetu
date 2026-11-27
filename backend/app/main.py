@@ -1,12 +1,35 @@
-from fastapi import FastAPI, HTTPException
+﻿from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
-from app.schemas import ComplaintAnalyzeRequest, ComplaintAnalysisResponse
+from typing import List, Optional
+from contextlib import asynccontextmanager
+
+from app.schemas import (
+    ComplaintAnalyzeRequest,
+    ComplaintAnalysisResponse,
+    ComplaintCreateRequest,
+    ComplaintUpdateRequest,
+    ComplaintResponse
+)
 from app.classifier import classify_text
+from app.database import (
+    init_db,
+    create_complaint,
+    get_all_complaints,
+    get_complaint_by_id,
+    update_complaint_by_id
+)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Initialize SQLite database schema
+    init_db()
+    yield
 
 app = FastAPI(
     title="AwaazSetu Civic Grievance API",
-    description="Deterministic voice-first civic complaint classification and entity extraction for India.",
-    version="1.0.0"
+    description="Voice-first civic complaint assistant for India with deterministic NLP and SQLite persistence.",
+    version="1.1.0",
+    lifespan=lifespan
 )
 
 app.add_middleware(
@@ -22,14 +45,74 @@ def health_check():
     return {
         "status": "healthy",
         "app": "AwaazSetu",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "disclaimer": "Saved in AwaazSetu. Not yet submitted to any government department."
     }
 
 @app.post("/api/complaints/analyze", response_model=ComplaintAnalysisResponse)
 def analyze_complaint(request: ComplaintAnalyzeRequest):
-    if not request.text or len(request.text.strip()) < 2:
-        raise HTTPException(status_code=400, detail="Text must have at least 2 characters")
+    """
+    In-memory deterministic analysis endpoint.
+    Performs category matching, urgency evaluation, and actionable location extraction.
+    Does NOT persist to SQLite.
+    """
+    raw_text = (request.text or "").strip()
+    if len(raw_text) < 5:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Kripya apni samasya thoda vistaar se batayein (kam se kam 5 akshar)."
+        )
     
-    analysis = classify_text(request.text, language_pref=request.language or "hinglish")
+    analysis = classify_text(raw_text, language_pref=request.language or "hinglish")
     return analysis
+
+@app.post("/api/complaints", response_model=ComplaintResponse, status_code=status.HTTP_201_CREATED)
+def register_complaint(request: ComplaintCreateRequest):
+    """
+    Persists a complaint to SQLite ONLY after explicit citizen confirmation (confirmed=True).
+    Generates an official reference ID formatted as AWS-YYYYMMDD-XXXX.
+    """
+    if not request.confirmed:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Explicit confirmation (confirmed=true) is mandatory before saving any complaint."
+        )
+    
+    if not request.location or len(request.location.strip()) < 2:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Location is required. Please provide a sector, colony, or landmark."
+        )
+
+    saved_row = create_complaint(request.model_dump())
+    return ComplaintResponse(**saved_row)
+
+@app.get("/api/complaints", response_model=List[ComplaintResponse])
+def list_complaints():
+    """Returns all registered complaints in reverse chronological order."""
+    records = get_all_complaints()
+    return [ComplaintResponse(**r) for r in records]
+
+@app.get("/api/complaints/{complaint_id}", response_model=ComplaintResponse)
+def get_complaint(complaint_id: str):
+    """Retrieves a single complaint by its AwaazSetu reference ID."""
+    row = get_complaint_by_id(complaint_id)
+    if not row:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Complaint with reference ID '{complaint_id}' was not found."
+        )
+    return ComplaintResponse(**row)
+
+@app.patch("/api/complaints/{complaint_id}", response_model=ComplaintResponse)
+def patch_complaint(complaint_id: str, updates: ComplaintUpdateRequest):
+    """Allows updating editable fields of a registered complaint (e.g. location, status)."""
+    existing = get_complaint_by_id(complaint_id)
+    if not existing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Complaint with reference ID '{complaint_id}' was not found."
+        )
+    
+    updated = update_complaint_by_id(complaint_id, updates.model_dump(exclude_unset=True))
+    return ComplaintResponse(**updated)
