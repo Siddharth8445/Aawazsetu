@@ -1,0 +1,33 @@
+﻿# Virtual Environment
+.venv/
+venv/
+ENV/
+env/
+
+# Node dependencies & builds
+node_modules/
+dist/
+build/
+*.local
+
+# Python cache & artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+
+# SQLite database
+*.db
+*.sqlite3
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
