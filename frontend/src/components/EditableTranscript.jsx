@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { Edit3, RotateCcw, Sparkles } from 'lucide-react';
 
 export function EditableTranscript({
@@ -33,7 +33,7 @@ export function EditableTranscript({
       </div>
 
       <div className="relative">
-        <textarea
+        <textarea spellCheck={false}
           rows={3}
           value={transcript}
           onChange={(e) => onChange(e.target.value)}

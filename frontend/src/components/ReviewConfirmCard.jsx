@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { 
   CheckCircle, 
   X, 
@@ -180,7 +180,7 @@ export function ReviewConfirmCard({
             Full Description
           </label>
           {isEditing ? (
-            <textarea
+            <textarea spellCheck={false}
               rows={2}
               value={editedDescription}
               onChange={(e) => setEditedDescription(e.target.value)}
