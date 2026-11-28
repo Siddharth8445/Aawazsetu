@@ -78,8 +78,6 @@ HINDI_NUM_WORDS = {
     "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10
 }
 
-# Factual, defensible safety cues for HIGH urgency
-# A hospital or school counts ONLY when the hazard is at/blocking that facility, NOT merely as a landmark.
 HIGH_URGENCY_CUES = [
     (r"\baccident\b", "High accident risk reported"),
     (r"\binjur(y|ies|ed)\b", "Personal injury risk reported"),
@@ -93,7 +91,6 @@ HIGH_URGENCY_CUES = [
     (r"\bdangerous\b", "Explicit safety hazard"),
     (r"\bkhatarnak\b", "Explicit safety hazard"),
     (r"खतरनाक", "Explicit safety hazard"),
-    # Facility blocking / acute hazard (NOT merely "Apollo Hospital ke paas"):
     (r"\b(blocking|gate|entrance|entry|emergency)\s+([a-zA-Z\s]{0,20})\b(hospital|school|clinic)\b", "Hazard directly blocking emergency/hospital/school entrance"),
     (r"\b(hospital|school|clinic)\s+(ke\s*(gate|samne|andar|entry)|par|mein|entrance|gate|emergency)\b", "Hazard directly at hospital/school gate/entrance"),
     (r"(अस्पताल|स्कूल)\s*(के\s*(गेट|सामने|अंदर)|पर|में|प्रवेश|इमरजेंसी)", "Hazard directly at hospital/school entrance"),
@@ -136,6 +133,27 @@ def extract_days(text: str) -> Optional[int]:
 
     return None
 
+def normalize_location(loc_str: str) -> str:
+    """
+    Normalizes spacing after commas and title-cases words.
+    E.g. 'shahdara,delhi' -> 'Shahdara, Delhi'
+    'sector 62, noida' -> 'Sector 62, Noida'
+    """
+    if not loc_str:
+        return loc_str
+    cleaned = re.sub(r'\s*,\s*', ', ', loc_str.strip())
+    # Capitalize each word properly while keeping existing casing or numbers intact
+    words = cleaned.split(' ')
+    capitalized = []
+    for w in words:
+        if w.startswith(','):
+            capitalized.append(',' + w[1:].capitalize())
+        else:
+            capitalized.append(w.capitalize() if w.islower() else w)
+    result = " ".join(capitalized)
+    result = re.sub(r'\s*,\s*', ', ', result)
+    return result.strip()
+
 def extract_location(text: str) -> Tuple[Optional[str], bool]:
     """
     Extracts ONLY actionable named locations (e.g. Sector 62, Noida, Lajpat Nagar, Metro Station).
@@ -165,7 +183,7 @@ def extract_location(text: str) -> Tuple[Optional[str], bool]:
         text_clean, re.IGNORECASE
     )
     if named_sector_city:
-        return named_sector_city.group(0).strip(), False
+        return normalize_location(named_sector_city.group(0).strip()), False
 
     # Rule 3: Named Colony / Nagar / Vihar / Enclave / Marg (e.g. Lajpat Nagar, Mayur Vihar, Indirapuram)
     named_locality = re.search(
@@ -175,7 +193,7 @@ def extract_location(text: str) -> Tuple[Optional[str], bool]:
     if named_locality:
         matched = named_locality.group(0).strip()
         if not re.search(r'\b(my|mere|residential|apni)\b', matched, re.IGNORECASE):
-            return matched, False
+            return normalize_location(matched), False
 
     # Rule 4: Named Landmark (e.g. Apollo Hospital, Metro Station, Shiv Mandir, City Market)
     named_landmark = re.search(
@@ -185,20 +203,27 @@ def extract_location(text: str) -> Tuple[Optional[str], bool]:
     if named_landmark:
         matched = named_landmark.group(0).strip()
         if not re.search(r'\b(my|mere|our|residential)\b', matched, re.IGNORECASE):
-            return matched, False
+            return normalize_location(matched), False
 
     # Rule 5: Specific 'near <NamedPlace>' or '<NamedPlace> ke paas' (e.g. 'Apollo Hospital ke paas', 'near Metro')
-    near_pattern_1 = re.search(r'\b(near|के\s+पास|ke\s+paas)\s+([A-Z][a-zA-Z0-9\s]{2,30})\b', text_clean)
+    near_pattern_1 = re.search(r'\b(near|के\s+पास|ke\s+paas)\s+([A-Z][a-zA-Z0-9\s,]{2,30})\b', text_clean)
     if near_pattern_1:
         target = near_pattern_1.group(2).strip()
         if not re.search(r'\b(my|mere|our|residential|house|society|colony|area)\b', target, re.IGNORECASE):
-            return f"{near_pattern_1.group(1)} {target}", False
+            return normalize_location(f"{near_pattern_1.group(1)} {target}"), False
 
-    near_pattern_2 = re.search(r'\b([A-Z][a-zA-Z0-9\s]{2,30})\s+(ke\s+paas|के\s+पास)\b', text_clean)
+    near_pattern_2 = re.search(r'\b([A-Z][a-zA-Z0-9\s,]{2,30})\s+(ke\s+paas|के\s+पास)\b', text_clean)
     if near_pattern_2:
         target = near_pattern_2.group(1).strip()
         if not re.search(r'\b(my|mere|our|residential|house|society|colony|area)\b', target, re.IGNORECASE):
-            return f"{target} {near_pattern_2.group(2)}", False
+            return normalize_location(f"{target} {near_pattern_2.group(2)}"), False
+
+    # Rule 6: Explicit comma-separated city/area (e.g. 'shahdara,delhi' or 'Shahdara, Delhi')
+    city_pair = re.search(r'\b([A-Za-z\u0900-\u097F]{3,20}\s*,\s*[A-Za-z\u0900-\u097F]{3,20})\b', text_clean)
+    if city_pair:
+        matched = city_pair.group(0).strip()
+        if not re.search(r'\b(my|mere|our|residential)\b', matched, re.IGNORECASE):
+            return normalize_location(matched), False
 
     return None, True
 
@@ -221,7 +246,7 @@ def classify_text(text: str, language_pref: str = "hinglish") -> ComplaintAnalys
     matched_cats = [(cat, score) for cat, score in scores.items() if score > 0]
     matched_cats.sort(key=lambda x: x[1], reverse=True)
 
-    # 2. Check for Ambiguity (two strong categories)
+    # 2. Check for Ambiguity
     is_ambiguous = False
     candidate_categories: List[str] = []
     
@@ -244,7 +269,7 @@ def classify_text(text: str, language_pref: str = "hinglish") -> ComplaintAnalys
     # 4. Extract Days
     days = extract_days(clean_text)
 
-    # 5. Urgency: Factual safety cues ONLY (Normal or High, no undefined Low)
+    # 5. Urgency: Factual safety cues ONLY (Normal or High)
     urgency = "Normal"
     urgency_reason = None
     
