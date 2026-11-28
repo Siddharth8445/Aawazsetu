@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { useSpeechRecognition } from './hooks/useSpeechRecognition';
 import { useSpeechSynthesis } from './hooks/useSpeechSynthesis';
 import { Sidebar } from './components/Sidebar';
@@ -19,7 +19,7 @@ export default function App() {
   const [apiError, setApiError] = useState(null);
   const [savedComplaint, setSavedComplaint] = useState(null);
 
-  const recognitionLang = language === 'hi-IN' ? 'hi-IN' : 'en-IN';
+  const recognitionLang = language === 'en-IN' ? 'en-IN' : 'hi-IN'; // Hindi and Hinglish use Hindi recognition; it copes better with mixed speech
 
   const {
     isSupported,

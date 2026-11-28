@@ -1,10 +1,10 @@
-﻿import React from 'react';
+import React from 'react';
 import { Languages } from 'lucide-react';
 
 export function LanguageToggle({ currentLang, onLanguageChange }) {
   const languages = [
     { code: 'hi-IN', label: 'हिंदी (Hindi)', note: 'Devanagari script' },
-    { code: 'hinglish', label: 'Hinglish', note: 'Romanized Hindi' },
+    { code: 'hinglish', label: 'Hinglish', note: 'Hindi + English mix' },
     { code: 'en-IN', label: 'English', note: 'Indian English' }
   ];
 

@@ -61,7 +61,7 @@ export function TopBar({
 
   const languageOptions = [
     { id: 'hi-IN', label: 'हिंदी', note: 'Devanagari' },
-    { id: 'hinglish', label: 'Hinglish', note: 'Romanized' },
+    { id: 'hinglish', label: 'Hinglish', note: 'Mixed' },
     { id: 'en-IN', label: 'English', note: 'Indian English' }
   ];
 

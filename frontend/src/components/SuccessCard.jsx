@@ -36,7 +36,7 @@ export function SuccessCard({
           AwaazSetu Reference ID Generated
         </h3>
         <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-          Your complaint has been validated and persisted locally. Share this reference ID for tracking.
+          Your complaint has been saved in AwaazSetu. Keep this reference ID to find it later.
         </p>
 
         {/* Reference ID Pill with Copy button */}
