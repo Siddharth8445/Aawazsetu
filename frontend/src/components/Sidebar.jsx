@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { 
   LayoutDashboard, 
   Mic, 
@@ -32,7 +32,7 @@ export function Sidebar({
       id: 'history',
       label: 'Complaint History',
       icon: FileText,
-      description: 'Registry & Tracking'
+      description: 'Your saved complaints'
     }
   ];
 

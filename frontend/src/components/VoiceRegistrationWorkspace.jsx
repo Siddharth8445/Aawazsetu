@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { 
   AlertCircle, 
   Sparkles, 
@@ -139,7 +139,7 @@ export function VoiceRegistrationWorkspace({
                 AwaazSetu Deterministic Engine analyzing complaint...
               </p>
               <p className="text-[11px] text-slate-400">
-                Categorizing civic domain, evaluating safety urgency & verifying actionable landmark
+                Categorizing civic domain, evaluating safety urgency & checking for a named location
               </p>
             </div>
           )}

@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Menu, Wifi, WifiOff, Globe2 } from 'lucide-react';
 
 export function TopBar({ 
@@ -37,17 +37,17 @@ export function TopBar({
       case 'dashboard':
         return {
           title: 'Civic Analytics Dashboard',
-          subtitle: 'Live verified overview from local SQLite registry'
+          subtitle: 'Overview of complaints saved in this app'
         };
       case 'new-complaint':
         return {
           title: 'Voice Complaint Registration',
-          subtitle: 'Speak in Hindi, Hinglish or English with live verification'
+          subtitle: 'Speak in Hindi, Hinglish or English'
         };
       case 'history':
         return {
           title: 'Complaint History & Registry',
-          subtitle: 'Citizen-owned records and official AwaazSetu reference IDs'
+          subtitle: 'Complaints saved in AwaazSetu'
         };
       default:
         return {

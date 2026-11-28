@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { 
   CheckCircle, 
   Copy, 
@@ -74,7 +74,7 @@ export function SuccessCard({
         </div>
 
         <div>
-          <span className="text-slate-400 block text-[10px] font-semibold uppercase">Verified Location</span>
+          <span className="text-slate-400 block text-[10px] font-semibold uppercase">Location (as provided)</span>
           <span className="font-semibold text-slate-900">{complaint.location}</span>
         </div>
 

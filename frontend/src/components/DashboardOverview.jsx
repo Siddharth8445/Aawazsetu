@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Mic, 
   ArrowRight, 
@@ -80,7 +80,7 @@ export function DashboardOverview({ onNavigateNewComplaint, onNavigateHistory })
             <span>Voice-First Civic Grievance Platform</span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            Speak your civic problem. We organize, verify & track it.
+            Speak your civic problem. We organize and save it.
           </h2>
           <p className="text-xs sm:text-sm text-sky-100 leading-relaxed font-medium">
             Natural speech in Hindi, Hinglish, or English. You review and verify every field before anything is saved.
@@ -115,7 +115,7 @@ export function DashboardOverview({ onNavigateNewComplaint, onNavigateHistory })
           <p className="text-3xl font-black text-slate-900 mt-2">
             {loading ? '-' : totalCount}
           </p>
-          <p className="text-xs text-slate-500 mt-1">Verified records in SQLite</p>
+          <p className="text-xs text-slate-500 mt-1">Saved complaints</p>
         </div>
 
         {/* Registered Today */}
@@ -160,7 +160,7 @@ export function DashboardOverview({ onNavigateNewComplaint, onNavigateHistory })
               Complaints by Civic Category
             </h3>
           </div>
-          <span className="text-xs font-medium text-slate-400">Canonical 5 Civic Domains</span>
+          <span className="text-xs font-medium text-slate-400">5 supported categories</span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
@@ -181,7 +181,7 @@ export function DashboardOverview({ onNavigateNewComplaint, onNavigateHistory })
         <div className="p-5 border-b border-slate-100 flex items-center justify-between">
           <div>
             <h3 className="text-sm font-bold text-slate-900">Recent Complaints</h3>
-            <p className="text-xs text-slate-500 mt-0.5">Latest verified citizen grievances</p>
+            <p className="text-xs text-slate-500 mt-0.5">Latest saved complaints</p>
           </div>
           <button
             type="button"
